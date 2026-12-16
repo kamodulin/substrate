@@ -1,0 +1,66 @@
+load("@bazel_lib//lib:expand_template.bzl", "expand_template")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_go//go:def.bzl", "go_library")
+load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_rust//rust:defs.bzl", "rust_library")
+
+package(default_visibility = ["//hello_world:__subpackages__"])
+
+# gazelle:exclude version.h
+
+_UNSTAMPED = {
+    "{COMMIT}": "unknown",
+    "{VERSION}": "dev",
+}
+
+_STAMPED = {
+    "{COMMIT}": "{{STABLE_GIT_COMMIT}}",
+    "{VERSION}": "{{STABLE_VERSION}}",
+}
+
+go_library(
+    name = "version",
+    srcs = ["version.go"],
+    importpath = "github.com/kamodulin/substrate/hello_world/version",
+    x_defs = {
+        "Commit": "{STABLE_GIT_COMMIT}",
+        "Version": "{STABLE_VERSION}",
+    },
+)
+
+rust_library(
+    name = "version_rs",
+    srcs = ["version.rs"],
+    crate_name = "version",
+    rustc_env_files = ["rustc_env"],
+    stamp = -1,
+)
+
+expand_template(
+    name = "version_cc_src",
+    out = "version.cc",
+    stamp_substitutions = _STAMPED,
+    substitutions = _UNSTAMPED,
+    template = "version.cc.tpl",
+)
+
+cc_library(
+    name = "version_cc",
+    srcs = [":version_cc_src"],
+    hdrs = ["version.h"],
+)
+
+expand_template(
+    name = "version_txt",
+    out = "version.txt",
+    stamp_substitutions = _STAMPED,
+    substitutions = _UNSTAMPED,
+    template = "version.txt.tpl",
+)
+
+py_library(
+    name = "version_py",
+    srcs = ["version.py"],
+    data = [":version_txt"],
+    deps = ["@rules_python//python/runfiles"],
+)

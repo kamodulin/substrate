@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package hello_world.proto.hello.v1;
+
+// The person to greet.
+message GreetRequest {
+  // The name to greet. Leading and trailing whitespace is ignored.
+  string name = 1;
+}

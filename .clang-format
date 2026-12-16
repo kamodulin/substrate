@@ -1,0 +1,4 @@
+# Google style for C and C++, with two layout choices from Chromium.
+BasedOnStyle: Google
+AllowShortFunctionsOnASingleLine: Inline
+InsertBraces: true

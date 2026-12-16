@@ -1,0 +1,100 @@
+Link macOS targets with the flags ld64 and libtool take. rules_cc's unix
+toolchain config passes GNU ar arguments, -soname, $ORIGIN and, for the
+sanitizers, -static-libgcc on every target, and expects the Linux default of
+resolving a shared library's missing symbols at load time.
+
+--- a/cc/private/toolchain/unix_cc_toolchain_config.bzl
++++ b/cc/private/toolchain/unix_cc_toolchain_config.bzl
+@@ -247,6 +247,11 @@
+     )
+ 
+ def _impl(ctx):
++    # macOS targets link with ld64 and libtool, which take different flags
++    # than GNU ld and ar.
++    is_macos = ctx.attr.target_libc == "macosx"
++    origin = "@loader_path/" if is_macos else "$ORIGIN/"
++    exec_origin = "@loader_path/" if is_macos else "$EXEC_ORIGIN/"
+     profile_correction_flags = get_profile_correction_flags(ctx)
+ 
+     tool_paths = [
+@@ -722,7 +727,7 @@
+                     with_feature_set(features = ["static_link_cpp_runtimes"]),
+                 ],
+             ),
+-        ],
++        ] if not is_macos else [],
+     )
+ 
+     pic_feature = feature(
+@@ -851,7 +856,7 @@
+                                     "-Xlinker",
+                                     "-rpath",
+                                     "-Xlinker",
+-                                    "$EXEC_ORIGIN/%{runtime_library_search_directories}",
++                                    exec_origin + "%{runtime_library_search_directories}",
+                                 ],
+                                 expand_if_true = "is_cc_test",
+                             ),
+@@ -860,7 +865,7 @@
+                                     "-Xlinker",
+                                     "-rpath",
+                                     "-Xlinker",
+-                                    "$ORIGIN/%{runtime_library_search_directories}",
++                                    origin + "%{runtime_library_search_directories}",
+                                 ],
+                                 expand_if_false = "is_cc_test",
+                             ),
+@@ -884,7 +889,7 @@
+                                     "-Xlinker",
+                                     "-rpath",
+                                     "-Xlinker",
+-                                    "$ORIGIN/%{runtime_library_search_directories}",
++                                    origin + "%{runtime_library_search_directories}",
+                                 ],
+                             ),
+                         ],
+@@ -913,6 +918,11 @@
+                     flag_group(
+                         flags = [
+                             "-Xlinker",
++                            "-install_name",
++                            "-Xlinker",
++                            "@rpath/%{runtime_solib_name}",
++                        ] if is_macos else [
++                            "-Xlinker",
+                             "-soname",
+                             "-Xlinker",
+                             "%{runtime_solib_name}",
+@@ -1348,7 +1358,23 @@
+         ],
+     )
+ 
+-    libtool_feature = feature(name = "libtool")
++    libtool_feature = feature(name = "libtool", enabled = is_macos)
++
++    # Linux leaves the symbols of a shared library that its users provide
++    # unresolved until load time. ld64 does so only when asked.
++    macos_dynamic_lookup_feature = feature(
++        name = "macos_dynamic_lookup",
++        enabled = is_macos,
++        flag_sets = [
++            flag_set(
++                actions = [
++                    ACTION_NAMES.cpp_link_dynamic_library,
++                    ACTION_NAMES.cpp_link_nodeps_dynamic_library,
++                ],
++                flag_groups = [flag_group(flags = ["-undefined", "dynamic_lookup"])],
++            ),
++        ],
++    )
+ 
+     archiver_flags_feature = feature(
+         name = "archiver_flags",
+@@ -1888,6 +1914,7 @@
+         treat_warnings_as_errors_feature,
+         archive_param_file_feature,
+         set_soname_feature,
++        macos_dynamic_lookup_feature,
+         no_dotd_file_feature,
+         skip_virtual_includes_feature,
+     ] + layering_check_features(ctx.attr.compiler, ctx.attr.extra_flags_per_feature)

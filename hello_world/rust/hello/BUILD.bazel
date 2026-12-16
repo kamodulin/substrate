@@ -1,0 +1,14 @@
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
+
+rust_library(
+    name = "hello",
+    srcs = ["hello.rs"],
+    visibility = ["//hello_world/rust/hello_world:__pkg__"],
+)
+
+# Runs the #[cfg(test)] tests inside hello.rs.
+rust_test(
+    name = "hello_test",
+    size = "small",
+    crate = ":hello",
+)

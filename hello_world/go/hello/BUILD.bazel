@@ -1,0 +1,15 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "hello",
+    srcs = ["hello.go"],
+    importpath = "github.com/kamodulin/substrate/hello_world/go/hello",
+    visibility = ["//hello_world/go/hello_world:__pkg__"],
+)
+
+go_test(
+    name = "hello_test",
+    size = "small",
+    srcs = ["hello_test.go"],
+    embed = [":hello"],
+)

@@ -1,0 +1,81 @@
+# Build output, caches, editor and OS files, and local secrets. Some entries
+# cover languages and tools the repository does not use yet.
+
+# Bazel's output links, personal flags and IDE plugin state.
+/bazel-*
+/user.bazelrc
+/.bazelbsp/
+/.ijwb/
+/.clwb/
+/.aswb/
+
+# Editors and IDEs.
+.vscode/
+.idea/
+*.iml
+.fleet/
+.zed/
+*.swp
+*.swo
+*~
+\#*\#
+.\#*
+
+# Operating systems.
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Python.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Go.
+/vendor/
+*.test
+*.prof
+coverage.out
+
+# Rust.
+/target/
+**/*.rs.bk
+
+# C and C++.
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dSYM/
+compile_commands.json
+.cache/clangd/
+
+# JavaScript and TypeScript.
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+
+# Logs and temporary files.
+*.log
+*.tmp
+tmp/
+
+# Secrets and local environment.
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key

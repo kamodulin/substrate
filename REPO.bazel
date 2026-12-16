@@ -1,0 +1,8 @@
+# A target in this repository may include only headers of its direct
+# dependencies. External repositories keep their own rules.
+repo(features = ["layering_check"])
+
+# Bazel skips only the convenience symlink named after the current checkout
+# directory. A checkout that was renamed keeps an old bazel-<name> symlink into
+# the output tree, and //... would load the external repositories under it.
+ignore_directories(["bazel-*"])

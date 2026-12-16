@@ -1,0 +1,87 @@
+# Presubmit runs on every pull request and every push to main. Postsubmit
+# runs after merge. AGENTS.md and docs/standards/checks.md describe each check.
+# Bazelisk comes preinstalled as bazel on GitHub's Ubuntu and macOS runners and
+# reads the version from .bazelversion. The macOS runners are Apple silicon.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Every run on main has a
+# group of its own, so no commit there goes unchecked.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, lint, format check and test everything
+        run: bazel test --config=ci //...
+
+  release_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # git describe needs the tags.
+          fetch-depth: 0
+      - name: End-to-end test on stamped release binaries
+        run: |
+          expected_version="$(git describe --tags --always --dirty) $(git rev-parse HEAD)"
+          bazel test --config=ci --config=release \
+            --test_env=EXPECTED_VERSION="${expected_version}" \
+            //hello_world/e2e:hello_world_release_test
+
+  arm64_build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for Linux arm64
+        run: bazel build --config=ci --config=linux_arm64 //...
+
+  dependency_checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nothing outside experimental/ depends on it
+        run: bazel run //tools:check_experimental_deps
+      - name: use_repo() calls in MODULE.bazel are up to date
+        run: |
+          bazel mod tidy
+          git diff --exit-code
+
+  postsubmit:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [asan, ubsan, tsan, race]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests under --config=${{ matrix.config }}
+        run: bazel test --config=ci --config=${{ matrix.config }} //...
+
+  coverage:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Coverage of every language
+        run: bazel coverage --config=ci //...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: bazel-out/_coverage/_coverage_report.dat

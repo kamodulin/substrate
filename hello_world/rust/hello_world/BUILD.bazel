@@ -1,0 +1,11 @@
+load("@rules_rust//rust:defs.bzl", "rust_binary")
+
+rust_binary(
+    name = "hello_world",
+    srcs = ["main.rs"],
+    visibility = ["//hello_world/e2e:__pkg__"],
+    deps = [
+        "//hello_world/rust/hello",
+        "//hello_world/version:version_rs",
+    ],
+)

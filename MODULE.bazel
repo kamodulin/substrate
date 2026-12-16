@@ -1,0 +1,134 @@
+"""Build dependencies for the whole repository."""
+
+module(name = "substrate")
+
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "bazel_lib", version = "3.8.0")
+bazel_dep(name = "rules_cc", version = "0.2.30")
+single_version_override(
+    module_name = "rules_cc",
+    patch_strip = 1,
+    patches = ["//third_party/rules_cc:macos_linking.patch"],
+)
+
+bazel_dep(name = "rules_shell", version = "0.10.0")
+bazel_dep(name = "rules_go", version = "0.66.0")
+bazel_dep(name = "gazelle", version = "0.55.0")
+bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "protobuf", version = "37.0")
+bazel_dep(name = "toolchains_llvm", version = "1.14.0")
+
+bazel_dep(name = "googletest", version = "1.18.0.bcr.1", dev_dependency = True)
+bazel_dep(name = "aspect_rules_lint", version = "2.9.1", dev_dependency = True)
+single_version_override(
+    module_name = "aspect_rules_lint",
+    patch_strip = 1,
+    patches = ["//third_party/aspect_rules_lint:keep_option_values.patch"],
+)
+
+bazel_dep(name = "rules_multitool", version = "0.11.0", dev_dependency = True)
+bazel_dep(name = "rules_pyrefly", version = "0.1.0", dev_dependency = True)
+
+# C and C++ use a downloaded clang on every host. Linux builds use a Debian 11
+# sysroot from Chromium, so they need no header or library from the host, and
+# their binaries run on any Linux with glibc 2.31 and libstdc++ 10 or newer.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_SYSROOT_BUILD = """
+filegroup(
+    name = "sysroot",
+    srcs = glob(
+        ["lib/**", "lib64/**", "usr/include/**", "usr/lib/**"],
+        # Only the x86_64 sysroot has lib64/.
+        allow_empty = True,
+        # systemd's file names are not valid labels, and no build reads them.
+        exclude = ["**/systemd/**"],
+    ),
+    visibility = ["//visibility:public"],
+)
+"""
+
+http_archive(
+    name = "sysroot_linux_x86_64",
+    build_file_content = _SYSROOT_BUILD,
+    sha256 = "f851add76bdae472fb6c94b4f920bc4a132d85ac607951391297f636af7e934e",
+    type = "tar.xz",
+    urls = ["https://commondatastorage.googleapis.com/chrome-linux-sysroot/f851add76bdae472fb6c94b4f920bc4a132d85ac607951391297f636af7e934e"],
+)
+
+http_archive(
+    name = "sysroot_linux_aarch64",
+    build_file_content = _SYSROOT_BUILD,
+    sha256 = "278c36fe3a785d7f89fbe3f46956899a3bd49fe665f68dc667d6f626a951fcd6",
+    type = "tar.xz",
+    urls = ["https://commondatastorage.googleapis.com/chrome-linux-sysroot/278c36fe3a785d7f89fbe3f46956899a3bd49fe665f68dc667d6f626a951fcd6"],
+)
+
+llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
+llvm.toolchain(
+    cxx_standard = {"": "c++20"},
+    llvm_version = "23.1.5",
+    stdlib = {
+        "linux-aarch64": "dynamic-stdc++",
+        "linux-x86_64": "dynamic-stdc++",
+    },
+)
+llvm.sysroot(
+    label = "@sysroot_linux_x86_64//:sysroot",
+    targets = ["linux-x86_64"],
+)
+llvm.sysroot(
+    label = "@sysroot_linux_aarch64//:sysroot",
+    targets = ["linux-aarch64"],
+)
+use_repo(llvm, "llvm_toolchain", "llvm_toolchain_llvm")
+
+register_toolchains("@llvm_toolchain//:all")
+
+# Go.
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.download(
+    name = "go_sdk",
+    version = "1.27.5",
+)
+use_repo(go_sdk, "go_sdk")
+
+go_sdk.nogo(nogo = "//tools/lint:nogo")
+
+go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
+go_deps.from_file(go_mod = "//:go.mod")
+use_repo(go_deps, "org_golang_google_protobuf")
+
+# Rust.
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2024",
+    versions = ["1.100.1"],
+)
+
+# Python.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    # Downloads coverage.py, so that bazel coverage measures Python too.
+    configure_coverage_tool = True,
+    python_version = "3.14",
+)
+
+# Python type checker, run by the lint aspects in .bazelrc.
+pyrefly = use_extension("@rules_pyrefly//pyrefly:extensions.bzl", "pyrefly", dev_dependency = True)
+pyrefly.toolchain(version = "1.2.0")
+use_repo(pyrefly, "pyrefly_toolchains")
+
+register_toolchains(
+    "@pyrefly_toolchains//:all",
+    dev_dependency = True,
+)
+
+rules_python_config = use_extension("@rules_python//python/extensions:config.bzl", "config")
+rules_python_config.explicit_init_py(default = True)
+
+# Prebuilt checkers that have no Bazel module, pinned by sha256.
+multitool = use_extension("@rules_multitool//multitool:extension.bzl", "multitool", dev_dependency = True)
+multitool.hub(lockfile = "//tools/lint:multitool.lock.json")
+use_repo(multitool, "multitool")

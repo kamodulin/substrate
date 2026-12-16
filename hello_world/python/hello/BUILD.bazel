@@ -1,0 +1,15 @@
+load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+py_library(
+    name = "hello",
+    srcs = ["hello.py"],
+    visibility = ["//hello_world/python/hello_world:__pkg__"],
+)
+
+py_test(
+    name = "hello_test",
+    size = "small",
+    srcs = ["hello_test.py"],
+    deps = [":hello"],
+)

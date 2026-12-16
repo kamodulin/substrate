@@ -1,0 +1,12 @@
+load("@rules_python//python:py_binary.bzl", "py_binary")
+
+py_binary(
+    name = "hello_world",
+    srcs = ["main.py"],
+    main = "main.py",
+    visibility = ["//hello_world/e2e:__pkg__"],
+    deps = [
+        "//hello_world/python/hello",
+        "//hello_world/version:version_py",
+    ],
+)

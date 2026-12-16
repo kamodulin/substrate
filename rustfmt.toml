@@ -1,0 +1,2 @@
+# https://google.github.io/styleguide/rustguide.html sets a 100 column limit.
+max_width = 100

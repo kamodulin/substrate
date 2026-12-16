@@ -1,0 +1,16 @@
+# Lint suppressions that are allowed in the source tree, one per line, in the
+# form "<path>: <line with leading whitespace removed>".
+# lint_suppressions_test fails on any suppression not listed here.
+# Each entry needs a comment line above it that says why the check is wrong
+# for that line.
+
+# The release test passes only on stamped binaries, so //... skips it. CI runs
+# it with --config=release.
+hello_world/e2e/BUILD.bazel: "manual",
+
+# Fixtures of the sandbox aspect's tests, which must leave the sandbox for the
+# tests to show that the aspect fails them. tools/lint/sandbox.bzl allows them.
+tools/lint/sandbox_test.bzl: return [testing.ExecutionInfo({"requires-network": "1"})]
+tools/lint/sandbox_test.bzl: exec_properties = {"no-sandbox": "1"},
+tools/lint/sandbox_test.bzl: exec_properties = {"test.no-sandbox": "1"},
+tools/lint/sandbox_test.bzl: "local": attr.bool(),

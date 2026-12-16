@@ -1,0 +1,9 @@
+# Checks from the Google C++ style guide, plus common bug finders.
+Checks: >
+  -*,
+  bugprone-*,
+  google-*,
+  misc-definitions-in-headers,
+  performance-*,
+  -bugprone-easily-swappable-parameters
+WarningsAsErrors: "*"

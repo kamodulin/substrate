@@ -1,0 +1,11 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+sh_binary(
+    name = "check_experimental_deps",
+    srcs = ["check_experimental_deps.sh"],
+)
+
+sh_binary(
+    name = "print_workspace_status",
+    srcs = ["print_workspace_status.sh"],
+)

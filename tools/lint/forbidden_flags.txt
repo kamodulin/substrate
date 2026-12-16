@@ -1,0 +1,21 @@
+# Bazel flags that skip validations, leave the sandbox, open the network, or
+# turn off a check that .bazelrc sets. One extended regular expression per
+# line, matched without regard to case. Two checks read this file:
+#   //tools/lint:lint_suppressions_test, in every file in the repository.
+#   tools/agents/check_bash_command.py, in each command Claude Code runs.
+# git grep -E and Python's re must read each line the same way, so do not use
+# POSIX classes such as [[:space:]] or Python escapes such as \s.
+--norun_validations
+--run_validations[= ](false|0|no)
+--sandbox_default_allow_network(=(true|1|yes))?([^=a-z_]|$)
+--((spawn|genrule|dynamic_local)_)?strategy(_regexp)?[= ]([^ ]*[=,])?(local|standalone)([ ,"']|$)
+--modify_execution_info
+--check_direct_dependencies[= ](off|warning)
+--lockfile_mode[= ]off
+--(host_)?features[= ]-
+fail_on_violation[= ](false|0|no)
+--no@?[^ =]*:fail_on_violation
+--(nocheck_visibility|check_visibility[= ](false|0|no))
+--output_groups[= ]([^ ]*,)?-
+--noworkspace_rc
+--ignore_all_rc_files

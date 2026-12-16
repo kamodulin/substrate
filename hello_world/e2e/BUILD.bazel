@@ -1,0 +1,38 @@
+load("@rules_python//python:py_test.bzl", "py_test")
+
+_PROGRAMS = [
+    "//hello_world/cpp/hello_world",
+    "//hello_world/go/hello_world",
+    "//hello_world/python/hello_world",
+    "//hello_world/rust/hello_world",
+]
+
+_PROGRAM_PATHS = " ".join(["$(rlocationpath %s)" % program for program in _PROGRAMS])
+
+py_test(
+    name = "hello_world_test",
+    size = "medium",
+    srcs = ["hello_world_test.py"],
+    data = _PROGRAMS,
+    env = {
+        "EXPECTED_VERSION": "dev unknown",
+        "PROGRAMS": _PROGRAM_PATHS,
+    },
+    tags = ["e2e"],
+    deps = ["@rules_python//python/runfiles"],
+)
+
+# The same tests on stamped binaries. CI sets EXPECTED_VERSION.
+py_test(
+    name = "hello_world_release_test",
+    size = "medium",
+    srcs = ["hello_world_test.py"],
+    data = _PROGRAMS,
+    env = {"PROGRAMS": _PROGRAM_PATHS},
+    main = "hello_world_test.py",
+    tags = [
+        "e2e",
+        "manual",
+    ],
+    deps = ["@rules_python//python/runfiles"],
+)

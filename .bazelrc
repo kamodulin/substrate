@@ -1,0 +1,108 @@
+# Flags for every developer, agent and CI run. Personal flags go in
+# user.bazelrc, which git ignores. Do not add a flag here that turns a check
+# off.
+
+# Fail when MODULE.bazel and MODULE.bazel.lock disagree, instead of rewriting
+# the lockfile.
+common --lockfile_mode=error
+
+# Fail when a bazel_dep asks for a version other than the one Bazel resolves,
+# so MODULE.bazel always states the versions in use.
+common --check_direct_dependencies=error
+
+# Turn off usage reporting by aspect_rules_lint (aspect_tools_telemetry).
+common --repo_env=DO_NOT_TRACK=1
+
+# C and C++ use the downloaded clang from MODULE.bazel, never the host compiler.
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+# Actions and tests get no network. A test that needs it says so with the
+# requires-network tag, which tools/lint/sandbox.bzl must allow.
+common --sandbox_default_allow_network=false
+
+# Python programs start the downloaded interpreter from a shell script, not
+# from a host python3.
+common --@rules_python//python/config_settings:bootstrap_impl=script
+
+# C and C++ in this repository compile with warnings as errors. The filter
+# matches the labels of source files in this repository only, so external and
+# generated code is left alone. This rc file reads \\ as \.
+build --per_file_copt=^//.*\\.(c|cc|h)$@-Wall,-Wextra,-Werror
+
+# Headers from external repositories are system headers, so their warnings do
+# not fail this repository's code that includes them.
+build --features=external_include_paths
+
+# Tests link statically, as binaries do, instead of one shared library per
+# cc_library. On macOS, lld cannot link a shared library that reads a
+# thread-local variable from another one, as protobuf's upb does.
+build --dynamic_mode=off
+
+# Rust: clippy and rustfmt run in every build. Clippy warnings are errors.
+build --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect
+build --output_groups=+clippy_checks
+build --aspects=@rules_rust//rust:defs.bzl%rustfmt_aspect
+build --output_groups=+rustfmt_checks
+build --@rules_rust//rust/settings:rustfmt.toml=//:rustfmt.toml
+
+# C, C++, Python and shell linters, and the Python type checker, run in every
+# build. A violation fails it.
+build --aspects=//tools/lint:linters.bzl%clang_tidy
+build --aspects=//tools/lint:linters.bzl%ruff
+build --aspects=//tools/lint:linters.bzl%shellcheck
+build --aspects=//tools/lint:linters.bzl%pyrefly_aspect
+build --output_groups=+pyrefly
+build --@aspect_rules_lint//lint:fail_on_violation
+
+# Fails the build on a target that leaves the sandbox or opens the network.
+# See tools/lint/sandbox.bzl.
+build --aspects=//tools/lint:sandbox.bzl%sandbox
+
+# A failed test prints its log, and a failed action its full command line, so
+# the first error says what ran instead of asking for a second run.
+test --test_output=errors
+common --verbose_failures
+
+# Every checkout on this machine shares one disk cache. It sits under Bazel's
+# own output root, so a sandbox that lets Bazel write there lets it write the
+# cache. A new worktree still fetches its own external repositories. Bazel
+# trims the cache to 20 GB when idle. CI keeps no cache between jobs, so it
+# writes none.
+common --enable_platform_specific_config
+common:macos --disk_cache=~/Library/Caches/bazel/disk
+common:linux --disk_cache=~/.cache/bazel/disk
+common --experimental_disk_cache_gc_max_size=20G
+common:ci --disk_cache=
+
+# CI. Flaky tests are not retried. A flaky test is a bug to fix.
+common:ci --announce_rc
+common:ci --color=yes
+build:ci --keep_going
+test:ci --flaky_test_attempts=1
+
+# Stamp the version and git commit into binaries.
+build:release --stamp
+build:release --workspace_status_command=tools/print_workspace_status.sh
+build:release --compilation_mode=opt
+
+# Build for a Linux CPU, from a Linux or macOS host. Output directories are
+# named after the target platform, so builds for different CPUs do not
+# overwrite each other.
+common --experimental_platform_in_output_dir
+build:linux_amd64 --platforms=@toolchains_llvm//platforms:linux-x86_64
+build:linux_arm64 --platforms=@toolchains_llvm//platforms:linux-aarch64
+
+# Coverage of all tests as one LCOV report.
+coverage --experimental_generate_llvm_lcov
+
+# Runtime checks, run in CI after merge. The sanitizers apply to C and C++
+# tests only, and race to Go.
+build:asan --features=asan
+test:asan --build_tests_only --test_lang_filters=cc
+build:ubsan --features=ubsan
+test:ubsan --build_tests_only --test_lang_filters=cc
+build:tsan --features=tsan
+test:tsan --build_tests_only --test_lang_filters=cc
+build:race --@rules_go//go/config:race
+
+try-import %workspace%/user.bazelrc

@@ -1,0 +1,29 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+go_library(
+    name = "hello_world_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/kamodulin/substrate/hello_world/go/hello_world",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//hello_world/go/hello",
+        "//hello_world/version",
+    ],
+)
+
+go_binary(
+    name = "hello_world",
+    embed = [":hello_world_lib"],
+    visibility = ["//hello_world/e2e:__pkg__"],
+)
+
+# An integration test: it runs the built program as a separate process.
+go_test(
+    name = "hello_world_test",
+    size = "medium",
+    srcs = ["hello_world_test.go"],
+    data = [":hello_world"],
+    embed = [":hello_world_lib"],
+    env = {"HELLO_WORLD": "$(rlocationpath :hello_world)"},
+    deps = ["@rules_go//go/runfiles"],
+)

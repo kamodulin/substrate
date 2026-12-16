@@ -1,0 +1,67 @@
+load("@aspect_rules_lint//format:defs.bzl", "format_multirun", "format_test")
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
+load("@gazelle//:def.bzl", "gazelle", "gazelle_test")
+
+# gazelle:prefix github.com/kamodulin/substrate
+
+exports_files(
+    [
+        ".clang-tidy",
+        "MODULE.bazel",
+        "pyproject.toml",
+        ".shellcheckrc",
+        "rustfmt.toml",
+    ],
+    visibility = ["//tools:__subpackages__"],
+)
+
+filegroup(
+    name = "github_workflows",
+    srcs = glob([".github/workflows/*.yml"]),
+    visibility = ["//tools:__subpackages__"],
+)
+
+gazelle(name = "gazelle")
+
+gazelle_test(
+    name = "gazelle_test",
+    size = "medium",
+    workspace = "//:BUILD.bazel",
+)
+
+native_binary(
+    name = "clang_format",
+    src = "@llvm_toolchain_llvm//:bin/clang-format",
+)
+
+native_binary(
+    name = "gofmt",
+    src = "@go_sdk//:bin/gofmt",
+)
+
+format_multirun(
+    name = "format",
+    c = ":clang_format",
+    cc = ":clang_format",
+    go = ":gofmt",
+    protocol_buffer = "@multitool//tools/buf",
+    python = "@aspect_rules_lint//format:ruff",
+    rust = "@rules_rust//tools/upstream_wrapper:rustfmt",
+    shell = "@aspect_rules_lint//format:shfmt",
+    starlark = "@multitool//tools/buildifier",
+)
+
+format_test(
+    name = "format_test",
+    size = "medium",
+    c = ":clang_format",
+    cc = ":clang_format",
+    go = ":gofmt",
+    no_sandbox = True,
+    protocol_buffer = "@multitool//tools/buf",
+    python = "@aspect_rules_lint//format:ruff",
+    rust = "@rules_rust//tools/upstream_wrapper:rustfmt",
+    shell = "@aspect_rules_lint//format:shfmt",
+    starlark = "@multitool//tools/buildifier",
+    workspace = "//:MODULE.bazel",
+)

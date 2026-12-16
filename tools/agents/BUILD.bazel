@@ -1,0 +1,17 @@
+load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+# The Claude Code hook that refuses shell commands which go around Bazel.
+# .claude/settings.json runs it with python3.
+py_library(
+    name = "check_bash_command",
+    srcs = ["check_bash_command.py"],
+    data = ["//tools/lint:forbidden_flags.txt"],
+)
+
+py_test(
+    name = "check_bash_command_test",
+    size = "small",
+    srcs = ["check_bash_command_test.py"],
+    deps = [":check_bash_command"],
+)

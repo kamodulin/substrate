@@ -1,0 +1,68 @@
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary", "native_test")
+load("@rules_go//go:def.bzl", "TOOLS_NOGO", "nogo")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load(":sandbox_test.bzl", "sandbox_test_suite")
+
+exports_files(
+    ["forbidden_flags.txt"],
+    visibility = ["//tools/agents:__pkg__"],
+)
+
+# Go analyzers from golang.org/x/tools that run in every Go build.
+nogo(
+    name = "nogo",
+    visibility = ["//visibility:public"],
+    deps = TOOLS_NOGO,
+)
+
+native_binary(
+    name = "clang_tidy",
+    src = "@llvm_toolchain_llvm//:bin/clang-tidy",
+)
+
+native_test(
+    name = "actionlint_test",
+    size = "small",
+    src = "@multitool//tools/actionlint",
+    args = [
+        "-shellcheck",
+        "$(rootpath @multitool//tools/shellcheck)",
+        "-pyflakes",
+        "''",
+        "$(rootpaths //:github_workflows)",
+    ],
+    data = [
+        "//:github_workflows",
+        "@multitool//tools/shellcheck",
+    ],
+)
+
+# Reads the working tree, so it runs outside the sandbox and is never cached.
+sh_test(
+    name = "lint_suppressions_test",
+    size = "medium",
+    srcs = ["lint_suppressions_test.sh"],
+    data = ["//:MODULE.bazel"],
+    tags = [
+        "external",
+        "no-sandbox",
+    ],
+)
+
+sh_test(
+    name = "lint_suppressions_test_test",
+    size = "medium",
+    srcs = ["lint_suppressions_test_test.sh"],
+    args = [
+        "$(rootpath :lint_suppressions_test.sh)",
+        "$(rootpath :forbidden_flags.txt)",
+    ],
+    data = [
+        ":forbidden_flags.txt",
+        ":lint_suppressions_test.sh",
+    ],
+)
+
+# Fails when the sandbox aspect lets an escape through or refuses a sandboxed
+# target.
+sandbox_test_suite(name = "sandbox_test")

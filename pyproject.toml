@@ -1,0 +1,22 @@
+# Python follows https://google.github.io/styleguide/pyguide.html.
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "D", "B", "UP", "PL"]
+ignore = ["D107", "PLR2004"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+# Bazel lints each target with only its own files present, so ruff cannot see
+# which top-level directories belong to this repository. List each one that
+# holds Python code.
+known-first-party = ["hello_world", "tools"]
+force-single-line = true
+force-sort-within-sections = true
+
+[tool.ruff.lint.per-file-ignores]
+# Test names describe the behavior, so test methods need no docstrings.
+"*_test.py" = ["D101", "D102"]
